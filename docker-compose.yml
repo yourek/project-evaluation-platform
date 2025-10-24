@@ -1,0 +1,75 @@
+version: "3.9"
+
+services:
+  # 🟢 PostgreSQL Database
+  postgres:
+    image: postgres:16
+    container_name: postgres_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: secretpassword
+      POSTGRES_DB: appdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - appnet
+
+  # 🟣 ASP.NET Core API
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: api_service
+    depends_on:
+      - postgres
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=appdb;Username=appuser;Password=secretpassword"
+    ports:
+      - "8080:8080"   # HTTP
+      - "8081:8081"   # HTTPS (if used)
+    networks:
+      - appnet
+    restart: unless-stopped
+
+  # 🟠 Angular frontend build
+  # ui:
+  #   build:
+  #     context: ./ui
+  #     dockerfile: Dockerfile
+  #   container_name: ui_build
+  #   volumes:
+  #     - ui-dist:/app/dist
+  #   depends_on:
+  #     - api
+  #   networks:
+  #     - appnet
+    # This service only builds the Angular dist (static files)
+    # Nginx will serve them
+
+  # 🔵 Nginx web server
+  nginx:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    container_name: nginx_web
+    # volumes:
+    #   - ui-dist:/usr/share/nginx/html:ro
+    depends_on:
+      # - ui
+      - api
+    ports:
+      - "80:80"
+    networks:
+      - appnet
+
+networks:
+  appnet:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  # ui-dist:
